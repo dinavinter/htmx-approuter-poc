@@ -1,0 +1,10 @@
+packages:
+  - app/router
+  - app/shell
+  - mtx/sidecar
+
+onlyBuiltDependencies:
+  - '@cap-js/cds-types'
+  - better-sqlite3
+  - esbuild
+  - mbt
