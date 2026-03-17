@@ -1,6 +1,7 @@
 {
   "name": "cshell-mtx",
   "dependencies": {
+    "@cap-js/postgres": "^2",
     "@cap-js/sqlite": "^2",
     "@sap/cds": "^9",
     "@sap/cds-mtxs": "^3",
@@ -19,8 +20,44 @@
       "subscription-manager"
     ],
     "requires": {
+      "destinations": true,
+      "auth": {
+        "kind": "ias"
+      },
       "html5-repo": true,
-      "portal": true
+      "portal": true,
+      "db": {
+        "kind": "sqlite",
+        "deploy-format": "sqlite"
+      }
     }
-  }
+  },
+  customButtons: [
+    {
+      "type":"oidc",
+      "providerName":"accountssapdev",
+      "opName":"SAP",
+      "position":1
+    },
+    {
+    "type":"oidc",
+    "providerName":"oidc-customera",
+    "opName":"customera",
+    "lastLoginIconURL":"",
+    "position":2
+    },{
+      "type":"oidc",
+      "providerName":"oidc-customerb",
+      "opName":"customerb",
+      "lastLoginIconURL":"",
+      "position":3
+    },{
+      "type":"oidc",
+      "providerName":"oidc-customerc",
+      "opName":"customerc",
+      "lastLoginIconURL":"",
+      "position":4
+    }
+  ]
+
 }

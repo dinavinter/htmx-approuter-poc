@@ -24,6 +24,7 @@ modules:
     build-parameters:
       builder: custom
       commands:
+        - npm i
         - echo "Shell Service built"
     provides:
       - name: shell-api # required by consumers of CAP services (e.g. approuter)
@@ -39,6 +40,7 @@ modules:
             app-identifier: srv
       - name: cshell-destination
       - name: cshell-connectivity
+      - name: cshell-postgres
     deployed-after:
       - cshell-ams-policies-deployer
     properties:
@@ -111,6 +113,8 @@ modules:
           config:
             credential-type: X509_GENERATED
             app-identifier: mtx
+      - name: cshell-sm
+      - name: cshell-postgres
       - name: cshell-sms
       - name: app-api
         properties:
@@ -121,11 +125,12 @@ modules:
     build-parameters:
       builder: custom
       commands:
+        - npm i
         - echo "Sidecar built"
     parameters:
       instances: 1
-      memory: 256M
-      disk-quota: 512M
+      memory: 1024M
+      disk-quota: 4GB
       routes:
         - route: "${default-url}"
         - route: "${default-host}.cert.${default-domain}"
@@ -138,7 +143,7 @@ modules:
         parameters:
           name: upgrade
           memory: 512M # increase as required
-          disk-quota: 768M # increase as required
+          disk-quota: 4GB # increase as required
           command: cds-mtx upgrade '*'
     provides:
       - name: mtx-api
@@ -220,6 +225,15 @@ resources:
       - name: mtx-api
     processed-after:
       - cshell-ias
+  - name: cshell-sm
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: service-manager
+      service-plan: container
+  - name: cshell-postgres
+    type: org.cloudfoundry.existing-service
+    parameters:
+      service-name: grant-management-postgres
   - name: cshell-connectivity
     type: org.cloudfoundry.managed-service
     parameters:

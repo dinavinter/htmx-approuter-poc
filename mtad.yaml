@@ -1,0 +1,222 @@
+_schema-version: 3.3.0
+ID: cshell
+description: A simple CAP project.
+version: 1.0.0
+modules:
+- name: cshell-srv
+  type: javascript.nodejs
+  path: cshell-srv
+  properties:
+    AMS_DCL_ROOT: ams/dcl
+  requires:
+  - name: cshell-auth
+  - name: cshell-ias
+    parameters:
+      config:
+        app-identifier: srv
+        credential-type: X509_GENERATED
+  - name: cshell-destination
+  - name: cshell-connectivity
+  - name: cshell-postgres
+  provides:
+  - name: shell-api
+    properties:
+      srv-cert-url: ${protocol}://${default-host}.cert.${default-domain}
+      srv-url: ${default-url}
+  parameters:
+    buildpack: nodejs_buildpack
+    instances: 1
+    routes:
+    - route: ${default-url}
+    - route: ${default-host}.cert.${default-domain}
+  deployed-after:
+  - cshell-ams-policies-deployer
+- name: cshell
+  type: javascript.nodejs
+  path: cshell
+  properties:
+    TENANT_HOST_PATTERN: ^(.*)-${default-uri}
+  requires:
+  - name: shell-api
+    group: destinations
+    properties:
+      forwardAuthCertificates: true
+      forwardAuthToken: true
+      name: shell-api
+      strictSSL: true
+      url: ~{srv-cert-url}
+  - name: cshell-auth
+  - name: cshell-ias
+    parameters:
+      config:
+        app-identifier: approuter
+        credential-type: X509_GENERATED
+  - name: cshell-destination
+  - name: mtx-api
+    group: destinations
+    properties:
+      name: mtx-api
+      url: ~{mtx-url}
+  - name: cshell-html5-runtime
+  provides:
+  - name: app-api
+    properties:
+      app-protocol: ${protocol}
+      app-uri: ${default-uri}
+  parameters:
+    disk-quota: 256M
+    keep-existing-routes: true
+    memory: 256M
+- name: cshell-ams-policies-deployer
+  type: javascript.nodejs
+  path: cshell-ams-policies-deployer
+  requires:
+  - name: cshell-ias
+    parameters:
+      config:
+        app-identifier: ams-policy-deployer
+        credential-type: X509_GENERATED
+  parameters:
+    buildpack: nodejs_buildpack
+    no-route: true
+    no-start: true
+    tasks:
+    - command: npm start
+      memory: 512M
+      name: deploy-dcl
+- name: cshell-mtx
+  type: javascript.nodejs
+  path: .htmx-approuter-poc_mta_build_tmp/cshell-mtx/data.zip
+  requires:
+  - name: cshell-ias
+    parameters:
+      config:
+        app-identifier: mtx
+        credential-type: X509_GENERATED
+  - name: cshell-sm
+  - name: cshell-postgres
+  - name: cshell-sms
+  - name: app-api
+    properties:
+      SUBSCRIPTION_URL: ~{app-protocol}://\${tenant_subdomain}-~{app-uri}
+  - name: cshell-destination
+  - name: cshell-html5-runtime
+  - name: cshell-html5-repo-host
+  provides:
+  - name: mtx-api
+    properties:
+      mtx-cert-url: ${protocol}://${default-host}.cert.${default-domain}
+      mtx-url: ${default-url}
+  parameters:
+    disk-quota: 512M
+    instances: 1
+    memory: 256M
+    routes:
+    - route: ${default-url}
+    - route: ${default-host}.cert.${default-domain}
+resources:
+- name: cshell-auth
+  type: org.cloudfoundry.managed-service
+  parameters:
+    config:
+      oauth2-configuration:
+        redirect-uris:
+        - https://*~{app-api/app-uri}/**
+      tenant-mode: dedicated
+      xsappname: cshell-${org}-${space}
+    path: ./xs-security.json
+    service: xsuaa
+    service-plan: application
+  requires:
+  - name: app-api
+- name: cshell-ias
+  type: org.cloudfoundry.managed-service
+  parameters:
+    config:
+      authorization:
+        enabled: true
+      display-name: cshell
+      multi-tenant: true
+      oauth2-configuration:
+        post-logout-redirect-uris:
+        - ~{app-api/app-protocol}://*.~{app-api/app-uri}/*/logout.html
+        - ~{app-api/app-protocol}://*~{app-api/app-uri}/*/logout.html
+        redirect-uris:
+        - ~{app-api/app-protocol}://*.~{app-api/app-uri}/login/callback
+        - ~{app-api/app-protocol}://~{app-api/app-uri}/login/callback
+        - http://localhost:5000/login/callback?authType=ias
+        - ~{app-api/app-protocol}://*~{app-api/app-uri}/login/callback
+        token-policy:
+          access-token-format: jwt
+      provided-apis:
+      - description: API exposed by the application
+        name: cshell-ias-api
+      xsuaa-cross-consumption: true
+    service: identity
+    service-name: cshell-ias
+    service-plan: application
+  requires:
+  - name: app-api
+- name: cshell-destination
+  type: org.cloudfoundry.managed-service
+  parameters:
+    service: destination
+    service-plan: lite
+- name: cshell-sms
+  type: org.cloudfoundry.managed-service
+  parameters:
+    config:
+      appCallbacks:
+        dependenciesCallbacks:
+          url: ~{mtx-api/mtx-cert-url}/-/cds/sms-provisioning/dependencies/{app_tid}
+        subscriptionCallbacks:
+          async:
+            subscribeEnable: true
+            timeoutInMillis: 300000
+            unSubscribeEnable: true
+          url: ~{mtx-api/mtx-cert-url}/-/cds/sms-provisioning/tenant/{app_tid}
+      appName: cshell-${org}-${space}
+      applicationType: application
+      category: Category
+      description: Description for cshell
+      displayName: cshell
+      iasServiceInstanceName: cshell-ias
+    service: subscription-manager
+    service-plan: provider
+  processed-after:
+  - cshell-ias
+  requires:
+  - name: mtx-api
+- name: cshell-sm
+  type: org.cloudfoundry.managed-service
+  parameters:
+    service: service-manager
+    service-plan: container
+- name: cshell-postgres
+  type: org.cloudfoundry.existing-service
+  parameters:
+    service-name: grant-management-postgres
+- name: cshell-connectivity
+  type: org.cloudfoundry.managed-service
+  parameters:
+    service: connectivity
+    service-plan: lite
+- name: cshell-html5-repo-host
+  type: org.cloudfoundry.managed-service
+  parameters:
+    service: html5-apps-repo
+    service-plan: app-host
+- name: cshell-html5-runtime
+  type: org.cloudfoundry.managed-service
+  parameters:
+    service: html5-apps-repo
+    service-plan: app-runtime
+parameters:
+  deploy_mode: html5-repo
+  enable-parallel-deployments: true
+build-parameters:
+  before-all:
+  - builder: custom
+    commands:
+    - sh -c 'CI=true pnpm i -r '
+    - sh -c 'CI=true pnpm build'

@@ -3,8 +3,10 @@
   "version": "1.0.0",
   "description": "A simple CAP project.",
   "dependencies": {
+    "@cap-js/postgres": "^2",
     "@cap-js/sqlite": "^2",
     "@sap/ams": "^3",
+    "@sap/approuter": "^20.9.0",
     "@sap/cds": "^9",
     "@sap/cds-mtxs": "^3",
     "@sap/xssec": "^4",
@@ -31,14 +33,18 @@
     "sidecar": "npm start -w mtx/sidecar",
     "watch:sidecar": "npx cds watch mtx/sidecar",
     "build": "cds build --production",
-    "cf:deploy": "mbt build  && cf deploy ./mta_archives/cshell_1.0.0.mtar"
+    "cf:deploy": "mbt build  && cf deploy ./mta_archives/cshell_1.0.0.mtar --retries 1",
+    "cf:deploy:sidecar": "mbt module-build --modules cshell-mtx  && cf deploy /Users/I347305/aspire-proxy/workshop/htmx-approuter-poc/.htmx-approuter-poc_mta_build_tmp/cshell-mtx --retries 1"
   },
   "private": true,
   "cds": {
     "requires": {
       "[production]": {
         "auth": "ias",
-        "multitenancy": true
+        "multitenancy": true,
+        "db": {
+          "kind": "sqlite"
+        }
       },
       "destinations": true,
       "[with-mtx]": {
